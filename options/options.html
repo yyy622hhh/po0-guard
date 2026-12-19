@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Po0 Guard · 设置</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="layout">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="side-brand">
+        <img src="../icons/icon-128.png" alt="Po0 Guard" class="side-logo" />
+        <div>
+          <div class="side-name">Po0 Guard</div>
+          <div class="side-ver">v1.0.0</div>
+        </div>
+      </div>
+
+      <nav class="side-nav" aria-label="设置分类">
+        <button type="button" class="nav-item active" data-nav="sec-machines">
+          <span data-icon="server" data-icon-size="14"></span>
+          <span>机器管理</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="sec-policies">
+          <span data-icon="sliders" data-icon-size="14"></span>
+          <span>防护策略</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="sec-rules">
+          <span data-icon="code" data-icon-size="14"></span>
+          <span>直连规则</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="sec-backup">
+          <span data-icon="shield" data-icon-size="14"></span>
+          <span>备份与分享</span>
+        </button>
+      </nav>
+
+      <div class="side-bottom">
+        <div class="side-theme-label">外观主题</div>
+        <div class="seg theme-seg" id="theme-seg" role="radiogroup" aria-label="外观主题">
+          <button type="button" class="seg-item" data-theme-val="system">自动</button>
+          <button type="button" class="seg-item" data-theme-val="light">浅色</button>
+          <button type="button" class="seg-item" data-theme-val="dark">深色</button>
+        </div>
+
+        <button type="button" id="btn-sync-all" class="btn-primary full-w">
+          <span data-icon="refresh" data-icon-size="13"></span>
+          <span>全部同步</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="content">
+      <!-- Machines -->
+      <section class="section" id="sec-machines">
+        <div class="sec-head">
+          <h2>机器管理</h2>
+          <p class="sec-desc">支持多台 Po0 机器与主备多个 API 地址，凭据仅保存在本机 <code>chrome.storage.local</code>。</p>
+        </div>
+
+        <div class="panel">
+          <div id="profile-list" class="row-list"></div>
+        </div>
+
+        <div class="panel form-panel">
+          <div class="panel-title" id="form-title">添加新机器</div>
+          <input type="hidden" id="edit-id" />
+
+          <div class="grid-2">
+            <div>
+              <label for="f-name">备注名称</label>
+              <input id="f-name" type="text" class="field" placeholder="例如：上海入口" />
+            </div>
+            <div>
+              <label>默认车位</label>
+              <div class="seg" id="f-slot-rail" role="radiogroup" aria-label="默认车位">
+                <button type="button" class="seg-item active" data-slot="auto">自动</button>
+                <button type="button" class="seg-item" data-slot="0">@0</button>
+                <button type="button" class="seg-item" data-slot="1">@1</button>
+                <button type="button" class="seg-item" data-slot="2">@2</button>
+                <button type="button" class="seg-item" data-slot="3">@3</button>
+                <button type="button" class="seg-item" data-slot="4">@4</button>
+              </div>
+            </div>
+          </div>
+
+          <label for="f-token">加白链接或 pgnfw_ Token</label>
+          <input id="f-token" type="text" class="field mono" placeholder="https://<po0-api-host>/api/firewall/pgnfw_xxx/add 或 pgnfw_xxx@0" />
+          <div id="f-parse-preview" class="parse-line hidden"></div>
+
+          <label for="f-bases">主备 API 地址（可选，每行一个）</label>
+          <textarea id="f-bases" rows="2" class="field mono" placeholder="https://<po0-api-host>"></textarea>
+
+          <div id="form-error" class="form-err hidden"></div>
+          <div class="actions">
+            <button type="button" id="btn-save-machine" class="btn-primary">
+              <span data-icon="check" data-icon-size="13"></span>
+              <span>保存机器</span>
+            </button>
+            <button type="button" id="btn-reset-form" class="btn-secondary hidden">取消编辑</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Policies -->
+      <section class="section" id="sec-policies">
+        <div class="sec-head">
+          <h2>防护策略</h2>
+          <p class="sec-desc">控制后台巡检频率、防代理污染拦截与静默告警。</p>
+        </div>
+
+        <div class="panel">
+          <div class="pref-row">
+            <div>
+              <div class="pref-title">后台自动检测间隔</div>
+              <div class="pref-desc">先查后写模式，已放行时不会重复写入。</div>
+            </div>
+            <select id="s-interval" class="field select-compact">
+              <option value="5">每 5 分钟</option>
+              <option value="10">每 10 分钟</option>
+              <option value="15">每 15 分钟</option>
+              <option value="30">每 30 分钟</option>
+            </select>
+          </div>
+
+          <div class="pref-row">
+            <div>
+              <div class="pref-title">异常通知防打扰冷却</div>
+              <div class="pref-desc">同一故障在冷却期内不会重复弹窗。</div>
+            </div>
+            <select id="s-cooldown" class="field select-compact">
+              <option value="15">15 分钟</option>
+              <option value="30">30 分钟</option>
+              <option value="60">60 分钟</option>
+              <option value="180">3 小时</option>
+            </select>
+          </div>
+
+          <label class="pref-row switch-hit" for="s-cn-only">
+            <div>
+              <div class="pref-title">仅允许中国大陆直连出口加白</div>
+              <div class="pref-desc">检测到海外出口时自动拦截写入，防止代理 IP 挤占车位。</div>
+            </div>
+            <span class="switch">
+              <input type="checkbox" id="s-cn-only" />
+              <span class="slider"></span>
+            </span>
+          </label>
+
+          <label class="pref-row switch-hit" for="s-geo">
+            <div>
+              <div class="pref-title">显示车位归属地与运营商</div>
+              <div class="pref-desc">查询 /24 城市与运营商，本地缓存 7 天。</div>
+            </div>
+            <span class="switch">
+              <input type="checkbox" id="s-geo" />
+              <span class="slider"></span>
+            </span>
+          </label>
+
+          <label class="pref-row switch-hit" for="s-notify">
+            <div>
+              <div class="pref-title">启用异常与恢复桌面通知</div>
+              <div class="pref-desc">正常巡检保持静默，仅在异常或恢复时提醒。</div>
+            </div>
+            <span class="switch">
+              <input type="checkbox" id="s-notify" />
+              <span class="slider"></span>
+            </span>
+          </label>
+
+          <div class="pref-block">
+            <label for="s-blocked">自定义禁止加白网段（可选，每行一个 IP 或 /24）</label>
+            <textarea id="s-blocked" rows="3" class="field mono" placeholder="# 填入海外 VPS IP 或 /24，防止误加白&#10;# <网段/24>"></textarea>
+            <div class="actions">
+              <button type="button" id="btn-save-settings" class="btn-primary">
+                <span data-icon="check" data-icon-size="13"></span>
+                <span>保存策略</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Rules -->
+      <section class="section" id="sec-rules">
+        <div class="sec-head">
+          <h2>直连绕过规则</h2>
+          <p class="sec-desc">自动汇总所有机器的 API 地址，添加到代理规则列表最前面。</p>
+        </div>
+
+        <div class="panel form-panel">
+          <div id="opt-rule-tabs" class="seg rule-seg"></div>
+          <pre id="opt-rule-output" class="code-view"></pre>
+          <div class="actions">
+            <button type="button" id="btn-opt-copy-rule" class="btn-primary">
+              <span id="opt-copy-icon" data-icon="copy" data-icon-size="13"></span>
+              <span id="opt-copy-text">复制当前规则</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Backup -->
+      <section class="section" id="sec-backup">
+        <div class="sec-head">
+          <h2>备份与安全分享</h2>
+          <p class="sec-desc">默认脱敏隐藏 Token，导出后可放心发给他人复用策略与备注。</p>
+        </div>
+
+        <div class="panel">
+          <label class="pref-row switch-hit" for="b-redact">
+            <div>
+              <div class="pref-title">导出时脱敏隐藏 Token</div>
+              <div class="pref-desc">推荐开启；恢复自己设备时可关闭以导出完整备份。</div>
+            </div>
+            <span class="switch">
+              <input type="checkbox" id="b-redact" checked />
+              <span class="slider"></span>
+            </span>
+          </label>
+          <div class="pref-block">
+            <div class="actions no-top">
+              <button type="button" id="btn-export" class="btn-secondary">
+                <span data-icon="download" data-icon-size="13"></span>
+                <span>导出 JSON</span>
+              </button>
+              <button type="button" id="btn-import" class="btn-secondary">
+                <span data-icon="upload" data-icon-size="13"></span>
+                <span>导入 JSON</span>
+              </button>
+              <button type="button" id="btn-clear-logs" class="btn-danger-ghost">
+                <span data-icon="trash" data-icon-size="13"></span>
+                <span>清空活动日志</span>
+              </button>
+              <input type="file" id="file-import" accept=".json,application/json" class="hidden" />
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

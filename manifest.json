@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "Po0 Guard · 防火墙白名单助手",
+  "short_name": "Po0 Guard",
+  "version": "1.0.0",
+  "description": "不绑定任何代理客户端：Po0 防火墙自动先查后写过白、固定车位(@0-@4)可视化、防代理 IP 污染体检与 5 客户端直连规则导出。",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Po0 Guard · 防火墙白名单助手",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "options_page": "options/options.html",
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://43.142.1.200/*",
+    "https://124.221.69.228/*",
+    "https://ipwho.is/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ]
+}

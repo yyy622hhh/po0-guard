@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Po0 Guard</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- Zone 1: Minimal Top Bar (46px) -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <img src="../icons/icon-48.png" alt="Po0 Guard" class="brand-mark" />
+        <span class="brand-name">Po0 Guard</span>
+        <div class="machine-wrap hidden" id="machine-wrap">
+          <span class="slash">/</span>
+          <button type="button" class="machine-trigger" id="btn-machine-menu" aria-expanded="false">
+            <span id="machine-label">默认节点</span>
+            <span id="machine-chevron" class="chevron" data-icon="chevron-down" data-icon-size="11"></span>
+          </button>
+          <div class="machine-popover hidden" id="machine-popover" role="menu"></div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="ghost-icon" id="btn-theme" title="切换主题（自动/浅色/深色）" aria-label="切换主题">
+          <span id="theme-icon" data-icon="monitor" data-icon-size="13"></span>
+        </button>
+        <button type="button" class="ghost-icon" id="btn-open-add" title="添加机器" aria-label="添加机器">
+          <span data-icon="plus" data-icon-size="14"></span>
+        </button>
+        <button type="button" class="ghost-icon" id="btn-open-console" title="打开 Po0 控制台" aria-label="打开 Po0 控制台">
+          <span data-icon="external-link" data-icon-size="13"></span>
+        </button>
+        <button type="button" class="ghost-icon" id="btn-open-options" title="设置" aria-label="设置">
+          <span data-icon="settings" data-icon-size="13"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Onboarding / Add Machine View -->
+    <section id="view-onboarding" class="onboarding hidden">
+      <div class="ob-head">
+        <div class="ob-title" id="onboarding-title">接入 Po0 防火墙</div>
+        <div class="ob-desc">粘贴控制台加白链接或 <code>pgnfw_</code> Token，仅保存在本机浏览器。</div>
+      </div>
+
+      <label class="label" for="input-raw">加白链接 / Token</label>
+      <textarea
+        id="input-raw"
+        class="field textarea"
+        rows="2"
+        placeholder="https://<po0-api-host>/api/firewall/pgnfw_xxx/add 或 pgnfw_xxx@0"
+      ></textarea>
+      <div id="parse-preview" class="parse-line hidden"></div>
+
+      <label class="label" for="input-name">备注名称（可选）</label>
+      <input id="input-name" class="field" type="text" placeholder="例如：上海入口" />
+
+      <label class="label">默认车位</label>
+      <div class="seg" id="onboarding-slot-rail" role="radiogroup" aria-label="默认车位">
+        <button type="button" class="seg-item active" data-slot="auto">自动</button>
+        <button type="button" class="seg-item" data-slot="0">@0</button>
+        <button type="button" class="seg-item" data-slot="1">@1</button>
+        <button type="button" class="seg-item" data-slot="2">@2</button>
+        <button type="button" class="seg-item" data-slot="3">@3</button>
+        <button type="button" class="seg-item" data-slot="4">@4</button>
+      </div>
+
+      <div id="onboarding-error" class="form-err hidden"></div>
+
+      <div class="ob-actions">
+        <button type="button" id="btn-cancel-add" class="btn-secondary hidden">取消</button>
+        <button type="button" id="btn-save-profile" class="btn-primary flex-1">
+          <span>保存并检测</span>
+          <kbd class="kbd invert">↵</kbd>
+        </button>
+      </div>
+
+      <div class="ob-note">
+        <span data-icon="alert-triangle" data-icon-size="12"></span>
+        <span>开启全局代理时，请在「直连规则」放行接口 IP 以防误加。</span>
+      </div>
+    </section>
+
+    <!-- Main Dashboard View -->
+    <section id="view-dashboard" class="dashboard hidden">
+      <!-- Alert bar (only visible when warning/error) -->
+      <div id="alert-bar" class="alert-bar hidden">
+        <div class="alert-left">
+          <span class="alert-dot"></span>
+          <span class="alert-msg" id="alert-text"></span>
+        </div>
+        <button type="button" id="alert-action-rules" class="alert-link hidden">直连规则</button>
+      </div>
+
+      <!-- Zone 2: Hero Telemetry Stage -->
+      <div class="hero" id="hero-stage" data-state="idle">
+        <div class="hero-eyebrow">
+          <div class="live-badge">
+            <span class="status-dot" id="status-dot"></span>
+            <span class="status-label" id="status-text">等待检测</span>
+          </div>
+          <div class="hero-right">
+            <span class="endpoint-text" id="wl-endpoint">—</span>
+            <button type="button" class="refresh-btn" id="btn-refresh" title="仅查询状态 (R)" aria-label="仅查询状态">
+              <span data-icon="refresh" data-icon-size="12"></span>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" class="ip-button" id="btn-copy-ip" title="点击复制网段">
+          <span class="ip-main" id="hero-ip-main">—</span><span class="ip-mask hidden" id="hero-ip-mask">/24</span>
+          <span class="ip-copied hidden" id="ip-copied">已复制</span>
+        </button>
+
+        <div class="hero-meta">
+          <span id="hero-geo">尚未获取归属地</span>
+          <span class="dot-sep">·</span>
+          <span id="hero-time">未检测</span>
+        </div>
+
+        <div class="hero-controls">
+          <button type="button" class="btn-primary force-btn" id="btn-force-add">
+            <span data-icon="zap" data-icon-size="13"></span>
+            <span>强制加白</span>
+            <kbd class="kbd invert">F</kbd>
+          </button>
+
+          <div class="seg pin-rail" id="pin-chips" role="radiogroup" aria-label="固定车位">
+            <button type="button" class="seg-item" data-slot="auto" title="自动滚动">自动</button>
+            <button type="button" class="seg-item" data-slot="0">@0<i class="occ-dot"></i></button>
+            <button type="button" class="seg-item" data-slot="1">@1<i class="occ-dot"></i></button>
+            <button type="button" class="seg-item" data-slot="2">@2<i class="occ-dot"></i></button>
+            <button type="button" class="seg-item" data-slot="3">@3<i class="occ-dot"></i></button>
+            <button type="button" class="seg-item" data-slot="4">@4<i class="occ-dot"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zone 3: Hairline Whitelist Table -->
+      <div class="table-section">
+        <div class="table-head">
+          <span class="section-eyebrow">白名单车位</span>
+          <div class="cap-wrap">
+            <div class="capsules" id="capacity-meter" aria-label="槽位占用"></div>
+            <span class="cap-num" id="slot-pill">0/6</span>
+          </div>
+        </div>
+        <div id="slot-list" class="slot-rows"></div>
+      </div>
+
+      <!-- Zone 4: Quiet Command Footer -->
+      <footer class="cmd-footer">
+        <button type="button" class="cmd-btn" id="btn-diagnose">
+          <span data-icon="activity" data-icon-size="12"></span>
+          <span>体检</span>
+          <kbd class="kbd">D</kbd>
+        </button>
+        <span class="v-sep"></span>
+        <button type="button" class="cmd-btn" id="btn-rules">
+          <span data-icon="code" data-icon-size="12"></span>
+          <span>直连规则</span>
+          <kbd class="kbd">G</kbd>
+        </button>
+        <span class="v-sep"></span>
+        <button type="button" class="cmd-btn" id="btn-logs">
+          <span data-icon="list" data-icon-size="12"></span>
+          <span id="logs-label">日志</span>
+          <kbd class="kbd">L</kbd>
+        </button>
+      </footer>
+    </section>
+
+    <!-- Slide-over Frosted Sheet: Rules -->
+    <div id="sheet-rules" class="sheet hidden" role="dialog" aria-modal="true" aria-label="直连规则">
+      <div class="sheet-backdrop" data-close="sheet-rules"></div>
+      <div class="sheet-panel">
+        <div class="sheet-head">
+          <span class="sheet-title">
+            <span data-icon="code" data-icon-size="13"></span>
+            <span>代理直连绕过规则</span>
+          </span>
+          <button type="button" class="ghost-icon tiny" data-close="sheet-rules" aria-label="关闭">
+            <span data-icon="x" data-icon-size="13"></span>
+          </button>
+        </div>
+        <p class="sheet-desc">放到代理规则最前面，确保请求 Po0 接口始终直连。</p>
+        <div class="seg rule-seg" id="rule-tabs"></div>
+        <pre class="code-view" id="rule-output"></pre>
+        <button type="button" class="btn-primary full-w" id="btn-copy-rule">
+          <span id="copy-rule-icon" data-icon="copy" data-icon-size="13"></span>
+          <span id="copy-rule-text">复制当前规则</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Slide-over Frosted Sheet: Diagnostics -->
+    <div id="sheet-diag" class="sheet hidden" role="dialog" aria-modal="true" aria-label="体检诊断">
+      <div class="sheet-backdrop" data-close="sheet-diag"></div>
+      <div class="sheet-panel">
+        <div class="sheet-head">
+          <span class="sheet-title">
+            <span data-icon="activity" data-icon-size="13"></span>
+            <span>连接体检报告</span>
+          </span>
+          <button type="button" class="ghost-icon tiny" data-close="sheet-diag" aria-label="关闭">
+            <span data-icon="x" data-icon-size="13"></span>
+          </button>
+        </div>
+        <div id="diag-list" class="diag-rows"></div>
+        <div id="diag-footer" class="diag-footer hidden"></div>
+      </div>
+    </div>
+
+    <!-- Slide-over Frosted Sheet: Activity Logs -->
+    <div id="sheet-logs" class="sheet hidden" role="dialog" aria-modal="true" aria-label="活动日志">
+      <div class="sheet-backdrop" data-close="sheet-logs"></div>
+      <div class="sheet-panel">
+        <div class="sheet-head">
+          <span class="sheet-title">
+            <span data-icon="list" data-icon-size="13"></span>
+            <span>最近活动记录</span>
+          </span>
+          <div class="sheet-head-actions">
+            <button type="button" class="sheet-clear-btn hidden" id="btn-sheet-clear-logs">清空</button>
+            <button type="button" class="ghost-icon tiny" data-close="sheet-logs" aria-label="关闭">
+              <span data-icon="x" data-icon-size="13"></span>
+            </button>
+          </div>
+        </div>
+        <div id="log-list" class="log-rows"></div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
