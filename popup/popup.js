@@ -2,6 +2,7 @@ import {
   CONSOLE_URL,
   DEFAULT_API_BASE,
   extractHost,
+  getSlotIndices,
   originPatternFromBase,
   parsePo0Input,
   parseSlotValue,
@@ -152,6 +153,30 @@ function closeMachineMenu() {
   $("btn-machine-menu").setAttribute("aria-expanded", "false");
 }
 
+function renderOnboardingSlotRail(maxCount = 5) {
+  const rail = $("onboarding-slot-rail");
+  const count = Math.max(5, Math.min(16, maxCount));
+  rail.textContent = "";
+  rail.style.setProperty("--seg-cols", String(1 + count));
+  rail.classList.toggle("multi", count > 5);
+
+  const autoBtn = document.createElement("button");
+  autoBtn.type = "button";
+  autoBtn.className = `seg-item${onboardingSlot === "auto" ? " active" : ""}`;
+  autoBtn.dataset.slot = "auto";
+  autoBtn.textContent = "自动";
+  rail.appendChild(autoBtn);
+
+  for (let i = 0; i < count; i++) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `seg-item${onboardingSlot === String(i) ? " active" : ""}`;
+    btn.dataset.slot = String(i);
+    btn.textContent = `@${i}`;
+    rail.appendChild(btn);
+  }
+}
+
 function updateParsePreview() {
   const raw = $("input-raw").value.trim();
   const preview = $("parse-preview");
@@ -169,7 +194,8 @@ function updateParsePreview() {
     preview.appendChild(span);
     if (parsed.slot !== "auto") {
       onboardingSlot = String(parsed.slot);
-      syncOnboardingSlotRail();
+      const needed = Math.max(5, Number(parsed.slot) + 1);
+      renderOnboardingSlotRail(needed);
     }
   } else {
     preview.classList.add("invalid");
@@ -197,7 +223,7 @@ function renderOnboarding(showCancel) {
   $("input-name").value = "";
   $("parse-preview").classList.add("hidden");
   onboardingSlot = "auto";
-  syncOnboardingSlotRail();
+  renderOnboardingSlotRail(5);
 }
 
 function renderMachineMenu(activeProfile) {
@@ -240,7 +266,9 @@ function renderMachineMenu(activeProfile) {
 function renderCapacity(state) {
   const meter = $("capacity-meter");
   meter.textContent = "";
-  const limit = state && Number(state.limit) > 0 ? Math.min(10, Number(state.limit)) : 6;
+  const limit = state && Number(state.limit) > 0 ? Math.min(12, Number(state.limit)) : 0;
+  meter.classList.toggle("compact", limit >= 8);
+  if (!limit) return;
   const wl = state && Array.isArray(state.whitelist) ? state.whitelist : [];
   for (let i = 0; i < limit; i++) {
     const cap = document.createElement("span");
@@ -255,6 +283,58 @@ function renderCapacity(state) {
       else cap.classList.add("used");
     }
     meter.appendChild(cap);
+  }
+}
+
+function renderPinChips(profile, state) {
+  const rail = $("pin-chips");
+  const controls = rail.closest(".hero-controls");
+  const limit = state && Number(state.limit) > 0 ? Number(state.limit) : null;
+  const slots = getSlotIndices(limit);
+  const wl = state && Array.isArray(state.whitelist) ? state.whitelist : [];
+  const curSlot = parseSlotValue(profile.slot);
+  const curSlotStr = String(curSlot);
+  const totalCols = 1 + slots.length;
+
+  rail.textContent = "";
+  rail.style.setProperty("--seg-cols", String(Math.min(totalCols, 7)));
+  rail.classList.toggle("dense", slots.length === 6);
+  rail.classList.toggle("multi", slots.length >= 7);
+  if (controls) controls.classList.toggle("stacked", slots.length >= 7);
+
+  const autoBtn = document.createElement("button");
+  autoBtn.type = "button";
+  autoBtn.className = `seg-item${curSlotStr === "auto" ? " active" : ""}`;
+  autoBtn.dataset.slot = "auto";
+  autoBtn.title = "自动滚动";
+  autoBtn.disabled = isBusy;
+  autoBtn.textContent = "自动";
+  rail.appendChild(autoBtn);
+
+  for (const slotNum of slots) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `seg-item${curSlotStr === String(slotNum) ? " active" : ""}`;
+    btn.dataset.slot = String(slotNum);
+    btn.disabled = isBusy;
+
+    const label = document.createElement("span");
+    label.textContent = `@${slotNum}`;
+    btn.appendChild(label);
+
+    const occ = document.createElement("i");
+    occ.className = "occ-dot";
+    btn.appendChild(occ);
+
+    const occupant = wl.find((e) => e.slot === slotNum);
+    if (occupant) {
+      const isSelf = state && state.currentIp && occupant.ip === state.currentIp;
+      btn.classList.add(isSelf ? "occupied-self" : "occupied");
+      btn.title = `@${slotNum} 当前占用：${occupant.ip}`;
+    } else {
+      btn.title = `@${slotNum} 空闲`;
+    }
+    rail.appendChild(btn);
   }
 }
 
@@ -546,28 +626,14 @@ function renderDashboard() {
   $("wl-endpoint").textContent =
     state && state.endpoint ? state.endpoint : extractHost(profile.apiBases[0]);
   $("slot-pill").textContent =
-    state && typeof state.used === "number" ? `${state.used}/${state.limit || 6}` : "—/6";
+    state && typeof state.used === "number"
+      ? state.limit
+        ? `${state.used}/${state.limit}`
+        : String(state.used)
+      : "—";
 
   renderCapacity(state);
-
-  const curSlot = String(parseSlotValue(profile.slot));
-  const wl = state && Array.isArray(state.whitelist) ? state.whitelist : [];
-  $("pin-chips").querySelectorAll(".seg-item").forEach((btn) => {
-    const val = btn.dataset.slot;
-    btn.classList.toggle("active", val === curSlot);
-    btn.classList.remove("occupied", "occupied-self");
-    if (val !== "auto") {
-      const slotNum = Number(val);
-      const occupant = wl.find((e) => e.slot === slotNum);
-      if (occupant) {
-        const isSelf = state && state.currentIp && occupant.ip === state.currentIp;
-        btn.classList.add(isSelf ? "occupied-self" : "occupied");
-        btn.title = `@${slotNum} 当前占用：${occupant.ip}`;
-      } else {
-        btn.title = `@${slotNum} 空闲`;
-      }
-    }
-  });
+  renderPinChips(profile, state);
 
   renderSlots(profile, state);
   renderLogsSheet();
@@ -782,11 +848,11 @@ function bindEvents() {
     }
   });
 
-  $("onboarding-slot-rail").querySelectorAll(".seg-item").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      onboardingSlot = btn.dataset.slot;
-      syncOnboardingSlotRail();
-    });
+  $("onboarding-slot-rail").addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-item");
+    if (!btn) return;
+    onboardingSlot = btn.dataset.slot;
+    syncOnboardingSlotRail();
   });
 
   $("btn-save-profile").addEventListener("click", async () => {
@@ -847,19 +913,18 @@ function bindEvents() {
   $("btn-refresh").addEventListener("click", () => runSync(false));
   $("btn-diagnose").addEventListener("click", handleDiagnose);
 
-  $("pin-chips").querySelectorAll(".seg-item").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      if (isBusy) return;
-      const profile = getActiveProfile();
-      if (!profile) return;
-      const newSlot = parseSlotValue(btn.dataset.slot);
-      const idx = appData.profiles.findIndex((p) => p.id === profile.id);
-      if (idx === -1) return;
-      appData.profiles[idx].slot = newSlot;
-      await saveProfiles(appData.profiles);
-      renderDashboard();
-      await runSync(newSlot !== "auto");
-    });
+  $("pin-chips").addEventListener("click", async (e) => {
+    const btn = e.target.closest(".seg-item");
+    if (!btn || isBusy) return;
+    const profile = getActiveProfile();
+    if (!profile) return;
+    const newSlot = parseSlotValue(btn.dataset.slot);
+    const idx = appData.profiles.findIndex((p) => p.id === profile.id);
+    if (idx === -1) return;
+    appData.profiles[idx].slot = newSlot;
+    await saveProfiles(appData.profiles);
+    renderDashboard();
+    await runSync(newSlot !== "auto");
   });
 
   const openRules = () => {

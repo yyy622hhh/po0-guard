@@ -524,13 +524,24 @@ select.field {
 /* Segmented Controls */
 .seg {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(var(--seg-cols, 6), 1fr);
   gap: 1px;
   background: var(--seg-track, var(--well));
   border: 1px solid var(--line);
   border-radius: 7px;
   padding: 2px;
   height: 33px;
+}
+
+.seg.multi {
+  grid-template-columns: repeat(auto-fit, minmax(46px, 1fr));
+  height: auto;
+  padding: 3px;
+  gap: 2px;
+}
+
+.seg.multi .seg-item {
+  height: 25px;
 }
 
 .theme-seg {

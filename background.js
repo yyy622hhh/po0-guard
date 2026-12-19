@@ -41,7 +41,7 @@ async function lookupGeoWithCache(cidr) {
 async function enrichWhitelistGeo(whitelist, enabled) {
   if (!enabled || !Array.isArray(whitelist)) return;
   const targets = [];
-  for (const item of whitelist.slice(0, 6)) {
+  for (const item of whitelist.slice(0, 16)) {
     if (!item || !item.ip) continue;
     const cached = await getCachedGeo(item.ip);
     if (!cached && !targets.includes(item.ip)) {
@@ -94,7 +94,7 @@ async function updateBadge(profiles, activeProfileId) {
   const chosen = preferred || fallback;
   if (chosen) {
     displayUsed = chosen.lastState.used;
-    displayLimit = chosen.lastState.limit || 6;
+    displayLimit = chosen.lastState.limit || null;
   }
 
   if (typeof chrome.action.setBadgeTextColor === "function") {
@@ -113,7 +113,9 @@ async function updateBadge(profiles, activeProfileId) {
   }
   if (displayUsed !== null) {
     await chrome.action.setBadgeBackgroundColor({ color: "#10b981" });
-    await chrome.action.setBadgeText({ text: `${displayUsed}/${displayLimit}` });
+    await chrome.action.setBadgeText({
+      text: displayLimit ? `${displayUsed}/${displayLimit}` : String(displayUsed),
+    });
     return;
   }
   await chrome.action.setBadgeText({ text: "" });
@@ -196,15 +198,16 @@ async function syncSingleProfileById(profileId, { forceAdd = false, trigger = "m
       };
 
       if (prev.alerted && settings.notifyOnError) {
+        const capText = result.limit ? `${result.used}/${result.limit}` : String(result.used);
         await notifySafe(
           `Po0 Guard · ${profile.name} 已恢复`,
-          `当前网段 ${result.currentIp}（槽位 ${result.used}/${result.limit}）`
+          `当前网段 ${result.currentIp}（槽位 ${capText}）`
         );
       }
       await appendLog(
         profile.name,
         "ok",
-        `${shortActionLabel(result.action)} · ${result.currentIp} (${result.used}/${result.limit})`
+        `${shortActionLabel(result.action)} · ${result.currentIp} (${result.limit ? `${result.used}/${result.limit}` : result.used})`
       );
 
       // Parallel GeoIP backfill for non-current slots; wait briefly so popup shows them immediately
@@ -231,7 +234,7 @@ async function syncSingleProfileById(profileId, { forceAdd = false, trigger = "m
         geo: result.geo || (sameIp ? prev.geo : null) || null,
         whitelist: result.whitelist || prev.whitelist || [],
         used: typeof result.used === "number" ? result.used : prev.used,
-        limit: result.limit || prev.limit || 6,
+        limit: result.limit || prev.limit || null,
         endpoint: result.endpoint || prev.endpoint || "",
         lastRunAt: now,
         lastOkAt: prev.lastOkAt || 0,
@@ -393,26 +396,36 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         const desiredSlot = parseSlotValue(profile.slot);
         const wl = Array.isArray(res.whitelist) ? res.whitelist : [];
         const matchEntry = res.currentIp ? wl.find((e) => e.ip === res.currentIp) : null;
+        const slotOutOfRange =
+          !isDisabled &&
+          desiredSlot !== "auto" &&
+          Boolean(res.limit) &&
+          desiredSlot >= res.limit;
         const slotOk =
           !isDisabled &&
+          !slotOutOfRange &&
           Boolean(matchEntry) &&
           (desiredSlot === "auto" || matchEntry.slot === desiredSlot);
-        const needsAdd = !isDisabled && leakFree && Boolean(res.currentIp) && !slotOk;
+        const needsAdd =
+          !isDisabled && !slotOutOfRange && leakFree && Boolean(res.currentIp) && !slotOk;
+        const capLabel = res.limit ? `${res.used}/${res.limit}` : String(res.used);
 
         steps.push({
           label: "白名单与车位状态",
           ok: slotOk,
           detail: isDisabled
             ? "Po0 防火墙未开启，无法校验车位状态"
-            : !res.currentIp
-              ? "缺少当前出口 IP，无法核对白名单"
-              : matchEntry
-                ? desiredSlot === "auto"
-                  ? `已放行（槽位 ${res.used}/${res.limit}，${matchEntry.slot !== null ? `固定 @${matchEntry.slot}` : "动态"}）`
-                  : matchEntry.slot === desiredSlot
-                    ? `已固定在 @${desiredSlot}（${res.used}/${res.limit}）`
-                    : `在白名单中，但未固定到 @${desiredSlot}（当前${matchEntry.slot !== null ? ` @${matchEntry.slot}` : "动态"}）`
-                : "当前网段不在白名单中，可点击下方「立即强制加白」",
+            : slotOutOfRange
+              ? `固定车位 @${desiredSlot} 超出当前机器上限（共 ${res.limit} 个槽位，可用 @0–@${res.limit - 1}），请重新选择`
+              : !res.currentIp
+                ? "缺少当前出口 IP，无法核对白名单"
+                : matchEntry
+                  ? desiredSlot === "auto"
+                    ? `已放行（槽位 ${capLabel}，${matchEntry.slot !== null ? `固定 @${matchEntry.slot}` : "动态"}）`
+                    : matchEntry.slot === desiredSlot
+                      ? `已固定在 @${desiredSlot}（${capLabel}）`
+                      : `在白名单中，但未固定到 @${desiredSlot}（当前${matchEntry.slot !== null ? ` @${matchEntry.slot}` : "动态"}）`
+                  : "当前网段不在白名单中，可点击下方「立即强制加白」",
         });
 
         // Step 4: Backfill GeoIP for slots and check if any foreign IP occupies a slot

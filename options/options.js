@@ -1,6 +1,7 @@
 import {
   DEFAULT_API_BASE,
   extractHost,
+  getSlotIndices,
   maskToken,
   normalizeApiBase,
   originPatternFromBase,
@@ -43,7 +44,12 @@ function getStatusInfo(profile) {
   const st = profile.lastState;
   if (!st) return { dotClass: "idle", statusClass: "", text: "等待首次检测" };
   if (st.ok) {
-    const cap = typeof st.used === "number" ? `${st.used}/${st.limit || 6}` : "";
+    const cap =
+      typeof st.used === "number"
+        ? st.limit
+          ? `${st.used}/${st.limit}`
+          : String(st.used)
+        : "";
     const rel = fmtRelative(st.lastRunAt);
     return {
       dotClass: "ok",
@@ -96,6 +102,33 @@ async function ensureHostPermission(apiBases) {
   }
 }
 
+let formSlotCount = 5;
+
+function renderFormSlotRail(slotCount = 5) {
+  const rail = $("f-slot-rail");
+  const slots = getSlotIndices(slotCount);
+  formSlotCount = slots.length;
+  rail.textContent = "";
+  rail.style.setProperty("--seg-cols", String(1 + slots.length));
+  rail.classList.toggle("multi", slots.length >= 6);
+
+  const autoBtn = document.createElement("button");
+  autoBtn.type = "button";
+  autoBtn.className = `seg-item${formSlot === "auto" ? " active" : ""}`;
+  autoBtn.dataset.slot = "auto";
+  autoBtn.textContent = "自动";
+  rail.appendChild(autoBtn);
+
+  for (const i of slots) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `seg-item${formSlot === String(i) ? " active" : ""}`;
+    btn.dataset.slot = String(i);
+    btn.textContent = `@${i}`;
+    rail.appendChild(btn);
+  }
+}
+
 function syncFormSlotRail() {
   $("f-slot-rail").querySelectorAll(".seg-item").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.slot === formSlot);
@@ -119,7 +152,8 @@ function updateFormParsePreview() {
     preview.appendChild(span);
     if (parsed.slot !== "auto") {
       formSlot = String(parsed.slot);
-      syncFormSlotRail();
+      const needed = Math.max(formSlotCount, Number(parsed.slot) + 1);
+      renderFormSlotRail(needed);
     }
   } else {
     preview.classList.add("invalid");
@@ -138,7 +172,7 @@ function resetForm() {
   $("f-bases").value = "";
   $("f-parse-preview").classList.add("hidden");
   formSlot = "auto";
-  syncFormSlotRail();
+  renderFormSlotRail(5);
   $("form-error").classList.add("hidden");
   $("btn-reset-form").classList.add("hidden");
 }
@@ -291,8 +325,13 @@ function renderProfiles() {
         $("edit-id").value = p.id;
         $("form-title").textContent = `编辑机器：${p.name}`;
         $("f-name").value = p.name;
-        formSlot = String(parseSlotValue(p.slot));
-        syncFormSlotRail();
+        const parsedSlot = parseSlotValue(p.slot);
+        formSlot = String(parsedSlot);
+        const machineLimit =
+          p.lastState && Number(p.lastState.limit) > 0 ? Number(p.lastState.limit) : 5;
+        const railCount =
+          parsedSlot !== "auto" ? Math.max(machineLimit, parsedSlot + 1) : machineLimit;
+        renderFormSlotRail(railCount);
         $("f-token").value = p.token;
         $("f-bases").value = (p.apiBases || []).join("\n");
         updateFormParsePreview();
@@ -426,11 +465,11 @@ function bindEvents() {
     });
   });
 
-  $("f-slot-rail").querySelectorAll(".seg-item").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      formSlot = btn.dataset.slot;
-      syncFormSlotRail();
-    });
+  $("f-slot-rail").addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-item");
+    if (!btn) return;
+    formSlot = btn.dataset.slot;
+    syncFormSlotRail();
   });
 
   $("btn-save-machine").addEventListener("click", async () => {

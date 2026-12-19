@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 
 import {
   DEFAULT_API_BASE,
+  getSlotIndices,
   isPrivateOrReserved,
   matchBlockedSubnet,
   normalizeSubnet,
   parseCidrBlocklist,
   parsePo0Input,
+  parseSlotValue,
   sanitizeMessage,
   syncProfile,
 } from "../lib/po0-api.js";
@@ -280,4 +282,78 @@ test("syncProfile DISABLED result includes endpoint", async () => {
   assert.equal(res.ok, false);
   assert.equal(res.code, "DISABLED");
   assert.equal(res.endpoint, "43.142.1.200");
+});
+
+test("parseSlotValue, parsePo0Input, and getSlotIndices support arbitrary slot counts", () => {
+  assert.equal(parseSlotValue(7), 7);
+  assert.equal(parseSlotValue("5", 5), "auto");
+  assert.equal(parseSlotValue("4", 5), 4);
+  assert.deepEqual(getSlotIndices(5), [0, 1, 2, 3, 4]);
+  assert.deepEqual(getSlotIndices(8), [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(getSlotIndices(null), [0, 1, 2, 3, 4]);
+
+  const high = parsePo0Input(`${FAKE_TOKEN}@7`);
+  assert.equal(high.ok, true);
+  assert.equal(high.slot, 7);
+
+  const highUrl = parsePo0Input(`https://43.142.1.200/api/firewall/${FAKE_TOKEN}/add?slot=5`);
+  assert.equal(highUrl.ok, true);
+  assert.equal(highUrl.slot, 5);
+});
+
+test("syncProfile blocks out-of-range slot without sending POST when limit is 5", async () => {
+  const calls = [];
+  const fetchImpl = async (_url, init) => {
+    calls.push(init.method);
+    return mockResp(200, {
+      enabled: true,
+      limit: 5,
+      currentIp: "198.51.100.0/24",
+      whitelist: [],
+    });
+  };
+  const res = await syncProfile({
+    apiBases: [DEFAULT_API_BASE],
+    token: FAKE_TOKEN,
+    slot: 5,
+    fetchImpl,
+    requireCnOnly: false,
+  });
+  assert.equal(res.ok, false);
+  assert.equal(res.code, "INVALID_SLOT");
+  assert.equal(res.limit, 5);
+  assert.deepEqual(calls, ["GET"]);
+});
+
+test("syncProfile pins high slot @7 cleanly on an 8-slot machine", async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ method: init.method, url });
+    if (init.method === "GET") {
+      return mockResp(200, {
+        enabled: true,
+        limit: 8,
+        currentIp: "198.51.100.0/24",
+        whitelist: [],
+      });
+    }
+    return mockResp(200, {
+      enabled: true,
+      limit: 8,
+      currentIp: "198.51.100.0/24",
+      whitelist: [{ ip: "198.51.100.0/24", slot: 7 }],
+    });
+  };
+  const res = await syncProfile({
+    apiBases: [DEFAULT_API_BASE],
+    token: FAKE_TOKEN,
+    slot: 7,
+    fetchImpl,
+    requireCnOnly: false,
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.action, "pinned");
+  assert.equal(res.limit, 8);
+  assert.equal(res.assignedSlot, 7);
+  assert.ok(calls[1].url.endsWith("/add?slot=7"));
 });

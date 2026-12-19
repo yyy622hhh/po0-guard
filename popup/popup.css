@@ -555,6 +555,12 @@ select:focus-visible {
   gap: 8px;
 }
 
+.hero-controls.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+}
+
 .btn-primary {
   height: 30px;
   padding: 0 11px;
@@ -648,7 +654,7 @@ select:focus-visible {
 /* Recessed Segmented Rail */
 .seg {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(var(--seg-cols, 6), 1fr);
   gap: 1px;
   background: var(--seg-track, var(--well));
   border: 1px solid var(--line);
@@ -659,6 +665,39 @@ select:focus-visible {
 .pin-rail {
   flex: 1;
   height: 30px;
+}
+
+.pin-rail.dense {
+  grid-template-columns: 1.24fr repeat(6, 1fr);
+}
+
+.pin-rail.dense .seg-item {
+  font-size: 9.8px;
+  padding: 0 1px;
+}
+
+.seg.multi {
+  height: auto;
+  padding: 3px;
+  gap: 2px;
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.seg.multi .seg-item {
+  height: 24px;
+}
+
+.pin-rail.multi {
+  flex: none;
+  width: 100%;
+  height: auto;
+  padding: 3px;
+  gap: 2px;
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.pin-rail.multi .seg-item {
+  height: 24px;
 }
 
 .seg-item {
@@ -711,6 +750,10 @@ select:focus-visible {
   background: var(--ok-dot);
 }
 
+.seg-item.out-of-range {
+  color: var(--warn);
+}
+
 /* Zone 3: Hairline Table */
 .table-head {
   padding: 10px 16px 7px;
@@ -738,11 +781,19 @@ select:focus-visible {
   gap: 3px;
 }
 
+.capsules.compact {
+  gap: 2.5px;
+}
+
 .capsule {
   width: 11px;
   height: 3.5px;
   border-radius: 999px;
   background: var(--line-strong);
+}
+
+.capsules.compact .capsule {
+  width: 8px;
 }
 
 .capsule.self {
