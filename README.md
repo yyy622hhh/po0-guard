@@ -13,7 +13,7 @@
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-18181b?style=flat-square" />
   <img alt="Zero Dependencies" src="https://img.shields.io/badge/Dependencies-Zero-16a34a?style=flat-square" />
   <img alt="Browsers" src="https://img.shields.io/badge/Browser-Chrome%20%7C%20Edge%20%7C%20Arc%20%7C%20Brave-2563eb?style=flat-square" />
-  <img alt="License" src="https://img.shields.io/badge/License-MIT-52525b?style=flat-square" />
+  <img alt="License: MITNC-1.0" src="https://img.shields.io/badge/License-MITNC--1.0-dc2626?style=flat-square" />
 </p>
 
 <p align="center">
@@ -293,4 +293,4 @@ python3 scripts/gen_icons.py
 
 ## License
 
-[MIT](LICENSE)
+[MITNC-1.0 (MIT + NO CLAUDE License)](LICENSE)
